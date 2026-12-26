@@ -4,19 +4,21 @@
 
 两个客户端直接使用同一个本地项目目录。任务可以在执行方的原生会话中继续讨论，主会话用 `history` 读回续聊，用 `delegate` 将返工交回同一条会话。无需新聊天界面、常驻网页或 Git worktree。
 
-[让 Agent 安装](./INSTALL.md) · [下载 Windows ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.0.zip) · [离线安装说明](./安装说明.txt) · [MIT License](./LICENSE)
+[让 Agent 安装](./INSTALL.md) · [下载 Windows ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.1.zip) · [离线安装说明](./安装说明.txt) · [MIT License](./LICENSE)
 
 ## 在另一台电脑上安装
 
 把这段话发给新电脑上能运行 PowerShell 的 Agent。
 
-> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.0/INSTALL.md 安装 TeaMCP。Antigravity 主控，Codex 执行。请检查脚本，补齐依赖，完成注册和自检，保留已有配置。需要我登录或确认权限时再提醒我。
+> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.1/INSTALL.md 安装 TeaMCP。Antigravity 主控，Codex 执行。请检查脚本，补齐依赖，完成注册和自检，保留已有配置。需要我登录或确认权限时再提醒我。
 
 也可以手动把 ZIP 解压到固定可写目录，双击 **install.cmd**，或在程序目录运行以下命令。
 
 ```powershell
 .\install.cmd --with-deps
 ```
+
+首次注册后，安装程序会自动打开[子任务设置](http://127.0.0.1:47631/)，终端也会打印地址。重新进入请双击 [start.cmd](./start.cmd)。
 
 安装程序复用已有的 Node.js 和 Codex CLI。缺少时尝试用 WinGet 安装 Node.js LTS，用 npm 在本目录安装 Codex CLI 0.177.4。请自行登录 [Antigravity App](https://antigravity.google/download/) 和 [Codex 桌面版](https://chatgpt.com/codex?app-landing-page=true)，并按自检提示完成 CLI 登录。当前验证环境为 Windows x64、Node.js 24.6.0 和 Codex CLI 0.177.4。
 
@@ -47,7 +49,8 @@
 这些选项分别对应 `delegate` 的 `model` 和 `effort`。明确指定的参数优先，续聊和返工沿用该任务上次的选择。更换模型时请重新指定强度，否则 TeaMCP 省略强度参数。工具返回的 `requested` 只记录 TeaMCP 传入的选项。
 
 - Codex 的选项从本机 App Server 获取。可只指定强度。当前模型不支持该强度时会停止并列出可用值。
-- Antigravity 支持 `flash_lite`、`flash`、`pro` 或具体模型 ID。当前版本的 `agentapi` 没有独立的思考强度参数。指定的模型 ID 不可用时，客户端可能回退到 Flash。
+- 选择 Antigravity 后，TeaMCP 通过 [agy models](https://antigravity.google/docs/cli/reference/) 读取 CLI 当前账号的可用模型。带 High、Medium 等标记的选项各有独立 ID，派发时原样传给 Sidecar 的 `--model`。思考强度无需再选。请确保 CLI 和桌面端登录同一账号，切换账号后点击「刷新模型」。
+- 缺少 CLI 时，可在设置页按需安装 Google 官方 Antigravity CLI 1.6.4 到 `.tools/antigravity-cli`。下载约 320 MB，校验 SHA-512，不改系统 PATH。已有 CLI 可设置 `TEAMCP_AGY_EXE` 指向 `agy.exe` 后重启设置服务。也可直接跟随客户端，或手填模型 ID（包括旧版的 `flash_lite`、`flash`、`pro`）。无效 ID 可能触发客户端回退。
 - 已打开的旧客户端需要刷新 TeaMCP 的 MCP 服务后才能识别新参数。旧版 Antigravity 执行桥接若提示不支持指定模型，需要更新并重启派工自动化。
 
 ## 项目和执行方

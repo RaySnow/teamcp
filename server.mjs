@@ -10,6 +10,8 @@ import { clients, bridgeState, health } from './lib/clients.mjs'
 import { applyRoute, routeStatus } from './lib/registration.mjs'
 import { withCodex } from './lib/projects.mjs'
 import { codexCatalog } from './lib/models.mjs'
+import { gravityCatalog } from './lib/agy-models.mjs'
+import { installAgy } from './lib/agy-install.mjs'
 
 const files=new Map([
   ['/',['panel.html','text/html']],['/panel.js',['panel.js','text/javascript']],['/panel.css',['panel.css','text/css']],
@@ -52,7 +54,12 @@ export function httpApp(desk,getStatus,check,version,stop,onDeskOpen) {
       }
       if(req.headers['x-relay']!==key)return reply(403,{error:'连接已重启，请刷新页面'})
       if(req.method==='GET'&&url.pathname==='/api/route')return reply(200,routeStatus())
-      if(req.method==='GET'&&url.pathname==='/api/models')return reply(200,await withCodex(codexCatalog))
+      if(req.method==='GET'&&url.pathname==='/api/models'){
+        const worker=url.searchParams.get('worker')??'codex'
+        if(worker==='antigravity')return reply(200,{worker,...await gravityCatalog()})
+        if(worker==='codex')return reply(200,{worker,...await withCodex(codexCatalog)})
+        return reply(400,{error:'未知执行方。'})
+      }
       if(req.method==='GET'&&url.pathname==='/api/state'){
         const v=version()
         return reply(200,url.searchParams.get('v')===v?{v}:{v,workspace:desk.workspace,health:getStatus(),team:desk.team,rooms:desk.rooms})
@@ -61,6 +68,9 @@ export function httpApp(desk,getStatus,check,version,stop,onDeskOpen) {
       const input=await body(req)
       let room
       switch(url.pathname){
+        case '/api/install-agy':
+          if(input.confirm!==true)throw Error('请确认安装 Antigravity CLI。')
+          return reply(200,await installAgy())
         case '/api/route':return reply(200,await applyRoute(input))
         case '/api/create':room=desk.create(input);break
         case '/api/action':
@@ -100,7 +110,11 @@ async function main(){
   const server=httpApp(desk,()=>status,check,()=>String(revision),stop,startDeskSync)
   const url='http://127.0.0.1:47631/'
   const open=()=>{if(args.includes('--open')&&process.platform==='win32'){
-    spawn(join(process.env.SystemRoot,'explorer.exe'),[url],{detached:true,windowsHide:true,stdio:'ignore'}).unref()
+    const browser=spawn(join(process.env.SystemRoot,'explorer.exe'),[url],{detached:true,windowsHide:true,stdio:'ignore'})
+    const report=message=>{if(process.connected)process.send(message,()=>{})}
+    browser.once('spawn',()=>report('panel-opened'))
+    browser.once('error',()=>{console.error('请在浏览器打开 '+url);report('open-failed')})
+    browser.unref()
   }}
   server.on('error',async e=>{
     if(e.code==='EADDRINUSE'){

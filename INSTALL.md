@@ -1,8 +1,8 @@
 # 让 Agent 安装 TeaMCP
 
-适用于 Windows 上的 TeaMCP v1.1.0。把下一段发给新电脑上可以运行 PowerShell 的 Agent。
+适用于 Windows 上的 TeaMCP v1.1.1。把下一段发给新电脑上可以运行 PowerShell 的 Agent。
 
-> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.0/INSTALL.md 安装 TeaMCP。用 Antigravity 做主会话，Codex 执行。请下载固定版本，检查安装脚本，补齐依赖，注册 MCP 并自检。保留已有配置，遇到账户登录或权限确认时再提醒我。
+> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.1/INSTALL.md 安装 TeaMCP。用 Antigravity 做主会话，Codex 执行。请下载固定版本，检查安装脚本，补齐依赖，注册 MCP 并自检。保留已有配置，遇到账户登录或权限确认时再提醒我。
 
 ## 1. 确认位置
 
@@ -17,20 +17,20 @@
 ```powershell
 $dest = Join-Path $env:LOCALAPPDATA 'TeaMCP'
 if (Test-Path -LiteralPath $dest) { throw '目标已存在，请先核对已有安装。' }
-git clone --depth 1 --branch v1.1.0 https://github.com/RaySnow/teamcp.git $dest
+git clone --depth 1 --branch v1.1.1 https://github.com/RaySnow/teamcp.git $dest
 if ($LASTEXITCODE -ne 0) { throw '下载失败。' }
 Set-Location -LiteralPath $dest
 ```
 
-没有 Git 时，直接下载同一版本的 [ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.0.zip)。
+没有 Git 时，直接下载同一版本的 [ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.1.zip)。
 
 ```powershell
 $dest = Join-Path $env:LOCALAPPDATA 'TeaMCP'
 if (Test-Path -LiteralPath $dest) { throw '目标已存在，请先核对已有安装。' }
 $zip = Join-Path $env:TEMP ('TeaMCP-' + [guid]::NewGuid().ToString('N') + '.zip')
-Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.0.zip' -OutFile $zip -ErrorAction Stop
+Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.1.zip' -OutFile $zip -ErrorAction Stop
 Expand-Archive -LiteralPath $zip -DestinationPath $dest -ErrorAction Stop
-Set-Location -LiteralPath (Join-Path $dest 'teamcp-1.1.0') -ErrorAction Stop
+Set-Location -LiteralPath (Join-Path $dest 'teamcp-1.1.1') -ErrorAction Stop
 ```
 
 ## 2. 安装并自检
@@ -44,6 +44,7 @@ Set-Location -LiteralPath (Join-Path $dest 'teamcp-1.1.0') -ErrorAction Stop
 - 仅在缺少 Node.js 时尝试用 WinGet 安装 `OpenJS.NodeJS.LTS`。没有 WinGet、系统请求授权或已有 Node.js 低于 22.13 时，按提示安装或升级 [Node.js LTS](https://nodejs.org/en/download)，重新打开终端再试。
 - 复用检测到的 Codex CLI。缺少时用 npm 将 `@openai/codex@0.177.4` 安装到 `.tools\codex-cli`，禁用包安装脚本。已有自定义 CLI 可将用户环境变量 `TEAMCP_CODEX_EXE` 指向受信任的 `codex.exe`，重新打开主客户端。已有依赖时也可使用 `.\install.cmd --no-deps`，该模式不会安装软件。
 - 全新安装默认向 Antigravity 注册 `teamcp`，执行方为 Codex。只合并 `%USERPROFILE%\.gemini\config\mcp_config.json` 中的服务条目。非空原配置首次写入前在旁边备份为 `mcp_config.json.before-teamcp`。保留现有执行方、模型、思考强度和自动补建选项。同路径的旧注册可继续使用原服务名。若原方向与需求不同，在 `start.cmd` 的设置页修改。
+- 首次注册便会打开[子任务设置](http://127.0.0.1:47631/)。如果浏览器没有弹出，请双击 `start.cmd`。无桌面环境可先设置 `$env:TEAMCP_NO_OPEN="1"`。请在安装报告中附上设置地址和重新打开的方法。
 - 脚本自动运行 `node check.mjs`。它核对注册、MCP 握手、工具、项目配置目录、CLI 登录和项目接口，不发起模型任务。返回码为 0 表示本机自检通过。非零时根据具体待处理项继续，勿重置用户配置或自动批准权限。
 
 ## 3. 完成客户端验证
@@ -55,5 +56,7 @@ Set-Location -LiteralPath (Join-Path $dest 'teamcp-1.1.0') -ErrorAction Stop
 > 用 teamcp 的 history 列出当前项目的子任务，不要创建任务。
 
 最后报告安装目录、版本、主客户端、执行方、服务名、自检和客户端验证结果。区分“已注册”“本机自检通过”和“客户端已加载”。无需主动派发测试任务。
+
+选择 Antigravity 专门执行子任务时，设置页会通过 `agy models` 读取 CLI 的模型目录。缺少 CLI 时可点「安装 Antigravity CLI」，再按提示登录和刷新。只使用 Codex 执行时无需下载它。
 
 反向使用、模型选择、数据保存位置和卸载步骤见 [README](./README.md)。

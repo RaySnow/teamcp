@@ -44,7 +44,7 @@ export function serve(host,input=process.stdin,output=process.stdout,relay=creat
       hasRoots=!!params?.capabilities?.roots
       initialized=true
       return reply(id,{protocolVersion:protocols.includes(v)?v:protocols[0],capabilities:{tools:{}},
-        serverInfo:{name:'teamcp',title:'TeaMCP',version:'1.1.0'},instructions:process.env.RELAY_CHILD?'':instructions})
+        serverInfo:{name:'teamcp',title:'TeaMCP',version:'1.1.1'},instructions:process.env.RELAY_CHILD?'':instructions})
     }
     if(!initialized)return fail(id,-32002,'Initialize first')
     if(method==='tools/list')return reply(id,{tools:process.env.RELAY_CHILD?[]:tools})

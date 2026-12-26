@@ -1,4 +1,4 @@
-TeaMCP 1.1.0  |  Windows 安装说明
+TeaMCP 1.1.1  |  Windows 安装说明
 
 推荐使用 Antigravity 的原生会话安排任务，由 Codex 执行。
 两个桌面客户端和 CLI 应在同一个 Windows 用户下运行。
@@ -20,7 +20,8 @@ TeaMCP 1.1.0  |  Windows 安装说明
    保留 npm 和 PATH 选项，重新打开终端并重试。
    缺少 Codex CLI 时会用 npm 安装到 .tools\codex-cli，保留全局环境。
 
-4. 安装程序会注册 teamcp，保留其他服务，并执行自检。
+4. 首次注册 teamcp 后会自动打开 http://127.0.0.1:47631/ 子任务设置并执行自检。
+   如浏览器没有弹出或以后需要修改设置，双击 start.cmd。
    如果 CLI 还未登录，在 PowerShell 运行输出中的登录命令，在自己的浏览器确认。
    登录后双击 check.cmd 重新检查。自检不会消耗模型额度，也不代替客户端授权。
 
@@ -50,6 +51,8 @@ Codex 最近会话里应能找到「TeaMCP」开头的任务。主会话应收�
 
 四、反向使用和迁移
 
+选择 Antigravity 执行时，模型列表来自 agy models。若缺少 CLI，可在设置页按需安装。
+请使用与桌面端相同的登录账号，点击「刷新模型」。模型名中的强度会随模型 ID 一起传入。
 想让 Codex 主持，在设置中改选 Antigravity 作为执行方并保存。这会调用
 codex mcp add 注册本地服务。重新打开 Codex，在已有的本地项目里派发任务。
 遇到新目录时，按返回提示去 Antigravity 的「自动化」核对目录并启用相应的派工，

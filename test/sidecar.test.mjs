@@ -51,6 +51,8 @@ test('桌面桥接收发、参数隔离、原会话续聊与越界保护',async 
   assert.deepEqual(await read(captured),['send-message','--as-user',id,prompt])
   assert.equal((await send(id,'flash_lite')).session,id)
   assert.deepEqual(await read(captured),['send-message','--as-user','--model=flash_lite',id,prompt])
+  assert.equal((await send(id,'gemini-4-neon-xhigh')).session,id)
+  assert.deepEqual(await read(captured),['send-message','--as-user','--model=gemini-4-neon-xhigh',id,prompt])
   assert.match((await send(id,'--profile=test')).error,/模型/)
   assert.match((await send(randomUUID())).error,/拒绝/)
 })

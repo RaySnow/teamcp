@@ -184,6 +184,9 @@ test('HTTP 防护：无令牌、跨站请求和私有路径均被拒绝',async t
   const token=(await home.text()).match(/name="relay-key" content="(\w+)"/)[1]
   const headers={'X-Relay':token,'Content-Type':'application/json'}
   assert.equal((await fetch(base+'/api/state')).status,403)
+  assert.equal((await fetch(base+'/api/models?worker=antigravity')).status,403)
+  assert.equal((await fetch(base+'/api/models?worker=other',{headers})).status,400)
+  assert.equal((await fetch(base+'/api/install-agy',{method:'POST',headers,body:'{}'})).status,400)
   assert.equal((await fetch(base+'/api/state',{headers})).status,200)
   assert.equal((await fetch(base+'/.relay/rooms.json',{headers})).status,404)
   const opts={method:'POST',headers:{...headers,Origin:'https://evil.example'},body:'{}'}

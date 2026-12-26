@@ -36,7 +36,11 @@
           <label>思考强度<select id="effort" aria-describedby="model-info"></select></label>
           <label id="custom-row" hidden>模型 ID<input type="text" id="custom" maxlength="128" spellcheck="false" autocomplete="off" placeholder="填写 Antigravity 中的模型 ID"></label>
         </div>
-        <p id="model-info"></p>
+        <div class="model-help">
+          <p id="model-info" role="status"></p>
+          <button type="button" id="refresh-models">刷新模型</button>
+        </div>
+        <button type="button" id="install-agy" hidden>安装 Antigravity CLI（约 320 MB）</button>
         <div class="setting">
           <div><label for="sync">自动补建项目</label>
           <p id="sync-info">按工作目录查找已有项目。找不到时，只同步项目名称和工作目录。</p></div>

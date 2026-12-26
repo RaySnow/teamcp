@@ -18,7 +18,7 @@ function sandbox(t){
   for(const file of [...lib.map(name=>join('lib',name)),'mcp.mjs','install.mjs','install.cmd','check.mjs'])
     copyFileSync(join(root,file),join(cwd,file))
   const env={...process.env,USERPROFILE:home,HOME:home,CODEX_HOME:join(home,'.codex'),
-    APPDATA:join(home,'Roaming'),TEAMCP_CODEX_EXE:process.execPath,RELAY_CODEX_EXE:'',NODE_OPTIONS:''}
+    APPDATA:join(home,'Roaming'),TEAMCP_CODEX_EXE:process.execPath,RELAY_CODEX_EXE:'',NODE_OPTIONS:'',TEAMCP_NO_OPEN:'1'}
   const run=(args,exe=process.execPath,vars=env)=>spawnSync(exe,args,{cwd,env:vars,windowsHide:true,timeout:15000,encoding:'utf8'})
   assert.equal(run(['-e',"process.stdout.write(require('node:os').homedir())"]).stdout,home)
   return {cwd,config,route,env,run,install:()=>run(['install.mjs'])}
@@ -30,6 +30,8 @@ test('新安装合并配置，重新运行时保留用户的模型、权限和�
   writeFileSync(config,JSON.stringify(original))
   const first=install()
   assert.equal(first.status,0,first.stderr)
+  assert.match(first.stdout,/http:\/\/127\.0\.0\.1:47631\//)
+  assert.match(first.stdout,/start\.cmd/)
   const saved=readJSON(config)
   assert.deepEqual(saved.mcpServers.other,original.mcpServers.other)
   assert.deepEqual(readJSON(config+'.before-teamcp'),original)
@@ -42,9 +44,27 @@ test('新安装合并配置，重新运行时保留用户的模型、权限和�
   writeFileSync(config,JSON.stringify(saved))
   const second=install()
   assert.equal(second.status,0,second.stderr)
+  assert.match(second.stdout,/start\.cmd/)
   assert.deepEqual(readJSON(route),edited)
   assert.deepEqual(readJSON(config),saved)
   assert.deepEqual(readJSON(config+'.before-teamcp'),original)
+})
+
+test('Windows 首次注册主动打开设置，复装不重复弹窗',{skip:process.platform!=='win32'},t=>{
+  const {cwd,env,install}=sandbox(t)
+  env.TEAMCP_NO_OPEN='0'
+  const marker=join(cwd,'opened')
+  writeFileSync(join(cwd,'server.mjs'),`
+    import {appendFileSync} from 'node:fs'
+    appendFileSync('opened', process.argv.slice(2).join(','))
+    process.send('panel-opened')
+  `)
+  const first=install()
+  assert.equal(first.status,0,first.stderr)
+  assert.equal(first.stderr,'')
+  assert.equal(readFileSync(marker,'utf8'),'--open')
+  assert.equal(install().status,0)
+  assert.equal(readFileSync(marker,'utf8'),'--open')
 })
 
 test('原配置损坏、同名冲突和手动停用都不覆盖，不输出配置片段',t=>{

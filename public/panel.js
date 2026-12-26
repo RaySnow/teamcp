@@ -1,10 +1,12 @@
 const $=s=>document.querySelector(s)
 const field=$('fieldset'),save=$('.save'),form=$('#form')
 const model=$('#model'),effort=$('#effort'),custom=$('#custom')
-const tiers=['flash_lite','flash','pro']
+const refresh=$('#refresh-models')
+const installAgy=$('#install-agy')
+let installing=false
 const levels={minimal:'最低',low:'低',medium:'中',high:'高',xhigh:'特高',max:'最大',ultra:'超高',persistent:'持续'}
 const levelLabel=value=>levels[value]?levels[value]+' · '+value:value
-let current,catalog,loading=false,unavailable=false
+let current,catalog,loading=false,loadError='',request=0
 async function api(body,url='/api/route'){
   const res=await fetch(url,{method:body?'POST':'GET',
     headers:{'Content-Type':'application/json','X-Relay':$('meta[name="relay-key"]').content},
@@ -28,30 +30,52 @@ function renderEffort(value){
   $('#custom-row').hidden=codex||model.value!=='@custom'
   custom.disabled=$('#custom-row').hidden
   custom.required=!custom.disabled
-  $('#model-info').textContent=!codex?'Antigravity 不支持单独指定强度。具体模型不可用时，客户端可能改用 Flash。':
-    unavailable?'无法读取 Codex 模型列表。请检查登录状态后刷新页面。':
-    '用于新子任务。派发时可以单独指定模型和强度，续聊沿用原任务的选择。'
+  const info=$('#model-info')
+  installAgy.hidden=codex||catalog?.setup!=='install'
+  installAgy.disabled=installing
+  installAgy.textContent=installing?'正在下载并校验…':'安装 Antigravity CLI（约 320 MB）'
+  info.classList.toggle('bad',!!loadError)
+  info.textContent=loading?'正在读取'+(codex?' Codex ':' Antigravity ')+'的可用模型…':
+    loadError||(!codex?(custom.disabled?
+      '来自 Antigravity CLI。请与桌面端使用同一账号，思考强度由模型决定。':
+      '手动输入的模型 ID 未经校验。不可用时，客户端可能改用 Flash。'):
+      '用于新子任务。派发时可以单独指定模型和强度，续聊沿用原任务的选择。')
 }
-function renderModels(){
+function renderModels(saved){
   const worker=form.elements.worker.value
-  const saved=current.defaults?.[worker]||{}
   const codex=worker==='codex'
-  const presets=codex?(catalog?.models||[]).map(m=>[m.id,m.name]):
-    [['flash_lite','Flash Lite'],['flash','Flash'],['pro','Pro'],['@custom','填写模型 ID…']]
-  const manual=!codex&&saved.model&&!tiers.includes(saved.model)
-  const caption=codex&&loading?'正在获取模型…':'跟随客户端'+(codex&&catalog?.model?'（'+catalog.model+'）':'')
+  const presets=(catalog?.models||[]).map(m=>[m.id,m.name])
+  const manual=!codex&&saved.model&&!presets.some(([id])=>id===saved.model)
+  if(!codex&&!loading)presets.push(['@custom','填写模型 ID…'])
+  const caption=loading?'正在获取模型…':'跟随客户端'+(catalog?.model?'（'+catalog.model+'）':'')
   setOptions(model,[['',caption],...presets],manual?'@custom':saved.model)
-  model.disabled=codex&&loading
+  model.disabled=loading
+  refresh.disabled=loading
   custom.value=manual?saved.model:''
   renderEffort(saved.effort)
 }
-async function loadModels(){
-  if(catalog||loading||form.elements.worker.value!=='codex')return
+async function loadModels(retry=false){
+  const worker=form.elements.worker.value
+  const saved=retry?selection():current.defaults?.[worker]||{}
+  const seq=++request
+  catalog=null
+  loadError=''
   loading=true
-  renderModels()
-  try{catalog=await api(null,'/api/models');unavailable=false}catch{unavailable=true}
+  renderModels({})
+  draw()
+  try{
+    const result=await api(null,'/api/models?worker='+worker)
+    if(seq!==request)return
+    if(result.worker!==worker)throw Error('设置服务版本过旧，请先运行 stop.cmd，再运行 start.cmd。')
+    catalog=result
+    loadError=result.message||''
+  }catch(error){
+    if(seq!==request)return
+    loadError=worker==='codex'?'无法读取 Codex 模型。请检查登录状态后重试。':error.message
+  }
   loading=false
-  if(form.elements.worker.value==='codex'){renderModels();draw()}
+  renderModels(saved)
+  draw()
 }
 function selection(){
   const id=model.value==='@custom'?custom.value.trim():model.value
@@ -80,20 +104,30 @@ function draw(){
   const preference=(chosen.model?'，模型用 '+chosen.model:'')+(chosen.effort?'，思考强度用 '+chosen.effort:'')
   $('#example').textContent='用 '+service+' 把当前项目的代码检查交给 '+(codex?'Codex':'Antigravity')+preference+'，只读检查，不修改文件。收到结果后，请你核实验收。'
   $('#hint').textContent=codex?'在 Antigravity 的本地项目中按需确认 '+service+' 工具权限。可在 Codex 最近会话中搜索「TeaMCP」。关闭设置页后仍可派发。':'在 Codex 的本地项目中发起。Antigravity 的子任务在自动化专属项目里执行，新目录需在「自动化」中确认一次权限。'
-  save.disabled=(!dirty&&registered)||(codex&&loading)||(!custom.disabled&&!chosen.model)
+  save.disabled=(!dirty&&registered)||loading||(!custom.disabled&&!chosen.model)
 }
 function load(data){
   current=data
   form.elements.worker.value=data.worker
   $('#sync').checked=data.autoProject
   field.disabled=false
-  renderModels()
   loadModels()
-  draw()
+}
+refresh.onclick=()=>loadModels(true)
+installAgy.onclick=async()=>{
+  if(installing)return
+  installing=true
+  renderEffort('')
+  notice('')
+  try{
+    await api({confirm:true},'/api/install-agy')
+    if(form.elements.worker.value==='antigravity')await loadModels(true)
+  }catch(e){notice(e.message,true)}
+  finally{installing=false;installAgy.disabled=false;installAgy.textContent='安装 Antigravity CLI（约 320 MB）'}
 }
 form.addEventListener('change',event=>{
   notice('')
-  if(event.target.name==='worker'){renderModels();loadModels()}
+  if(event.target.name==='worker'){loadModels();return}
   else if(event.target===model)renderEffort('')
   draw()
 })
