@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="relay-key" content="__KEY__">
+  <title>TeaMCP · 子任务设置</title>
+  <link rel="stylesheet" href="/panel.css">
+  <script type="module" src="/panel.js"></script>
+</head>
+<body>
+  <header><div class="nav">
+    <div class="brand"><svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="11" fill="#315af0"/><path d="M8 21l8-9h7l-8 9H8Z" fill="white"/><path d="M14 25l8-9h7l-8 9h-7Z" fill="#b7e8ff"/></svg>TeaMCP<span>派工</span></div>
+    <div id="state"><i></i><span>正在检查 MCP</span></div>
+  </div></header>
+  <main>
+    <h1>子任务设置</h1>
+    <p class="intro">直接在主会话里派发任务，交付结果会回到同一条会话。</p>
+    <form id="form">
+      <fieldset disabled>
+        <legend>子任务执行方</legend>
+        <div class="options">
+          <label class="pick">
+            <input name="worker" type="radio" value="codex" checked>
+            <svg viewBox="0 0 40 40"><rect x="3" y="4" width="34" height="32" rx="10" fill="#2861ec"/><path d="M11 14l7 6-7 6m10 0h8" fill="none" stroke="white" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.1"/></svg>
+            <span>Codex<small>由 Antigravity 派发</small></span>
+          </label>
+          <label class="pick">
+            <input name="worker" type="radio" value="antigravity">
+            <svg viewBox="0 0 40 40" fill="none" stroke-width="5" stroke-linecap="round"><path d="M5 31C13 30 15 17 18 11Q20 7 22 11C25 17 27 30 35 31" stroke="#4285f4"/><path d="M5 31Q11 30 14 21" stroke="#ea4335"/><path d="M13.5 22L16 16" stroke="#fbbc04" stroke-linecap="butt"/><path d="M26 21Q29 31 35 31" stroke="#34a853"/></svg>
+            <span>Antigravity<small>由 Codex 派发</small></span>
+          </label>
+        </div>
+        <div class="model-row">
+          <label>子任务模型<select id="model" aria-describedby="model-info"></select></label>
+          <label>思考强度<select id="effort" aria-describedby="model-info"></select></label>
+          <label id="custom-row" hidden>模型 ID<input type="text" id="custom" maxlength="128" spellcheck="false" autocomplete="off" placeholder="填写 Antigravity 中的模型 ID"></label>
+        </div>
+        <p id="model-info"></p>
+        <div class="setting">
+          <div><label for="sync">自动补建项目</label>
+          <p id="sync-info">按工作目录查找已有项目。找不到时，只同步项目名称和工作目录。</p></div>
+          <input id="sync" type="checkbox" role="switch" checked aria-describedby="sync-info">
+        </div>
+        <div class="foot">
+          <p id="policy"></p><button class="save" type="submit">保存设置</button>
+        </div>
+      </fieldset>
+    </form>
+    <div id="notice" role="status" hidden></div>
+    <section>
+      <div class="caption"><h2>在 <span id="host">Antigravity</span> 里试一句</h2>
+      <button type="button" id="copy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.7"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h2"/></svg>复制</button></div>
+      <p id="example"></p>
+    </section>
+    <p class="hint" id="hint"></p>
+  </main>
+</body>
+</html>

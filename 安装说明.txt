@@ -1,0 +1,74 @@
+TeaMCP 1.1.0  |  Windows 安装说明
+
+推荐使用 Antigravity 的原生会话安排任务，由 Codex 执行。
+两个桌面客户端和 CLI 应在同一个 Windows 用户下运行。
+本压缩包只包含程序、说明和测试，不包含项目、登录信息、模型或旧电脑的任务记录。
+
+一、安装（每台电脑一次）
+
+1. 安装并登录两个桌面客户端，在 Antigravity 打开一个普通本地项目。
+   Antigravity App    https://antigravity.google/download/
+   Codex 桌面版        https://chatgpt.com/codex?app-landing-page=true
+
+2. 将压缩包完整解压到自己的固定可写目录，例如 D:\Tools\TeaMCP。
+   不要直接在压缩包内运行。注册使用绝对路径，安装后请保留该目录。
+   双击 install.cmd，按 Y 允许补齐缺少的依赖，按 N 只用现有依赖。
+   也可以让 Agent 按同目录 INSTALL.md 执行 .\install.cmd --with-deps。
+
+3. 缺少 Node.js 时会尝试用 WinGet 安装 Node.js LTS。若 WinGet 不可用或
+   已有 Node.js 低于 22.13，请从 https://nodejs.org/en/download 安装 LTS，
+   保留 npm 和 PATH 选项，重新打开终端并重试。
+   缺少 Codex CLI 时会用 npm 安装到 .tools\codex-cli，保留全局环境。
+
+4. 安装程序会注册 teamcp，保留其他服务，并执行自检。
+   如果 CLI 还未登录，在 PowerShell 运行输出中的登录命令，在自己的浏览器确认。
+   登录后双击 check.cmd 重新检查。自检不会消耗模型额度，也不代替客户端授权。
+
+二、加载 MCP
+
+在 Antigravity 的 MCP 服务器列表找到 teamcp，重新加载它，或在任务结束后重启客户端。
+如果已经在原路径注册旧版 relay 或 paigong，请沿用自检显示的服务名。
+遇到授权提示时核对请求的工具和本地目录。
+如需调整执行方、模型或思考强度，双击 start.cmd 打开 http://127.0.0.1:47631/ 。
+默认方向是 Antigravity 派发给 Codex，无需运行 setup-antigravity.cmd。
+
+三、验证和日常使用
+
+在 Antigravity 中打开新电脑上的项目文件夹，向主会话发送下面这句话。
+
+   用 teamcp 的 history 列出当前项目的子任务，不要新建任务。
+
+第一次返回空列表是正常的。再试一次实际派发，这一步会使用客户端的模型额度。
+
+   用 teamcp 把计算 17 加 25 的任务交给 Codex。不要调用工具或读写文件。
+   请让它回复算式和结果，收到后由你核验。
+
+Codex 最近会话里应能找到「TeaMCP」开头的任务。主会话应收到结果并核验 42。
+原生会话里继续交流后，可让主会话「用 teamcp 查询刚才的任务，读回最新回复」。
+设置完成后可以关闭网页，双击 stop.cmd 可停止设置服务。主客户端会自行启动 MCP。
+再次设置时再运行 start.cmd。不要把网页地址填成 MCP 服务器地址。
+
+四、反向使用和迁移
+
+想让 Codex 主持，在设置中改选 Antigravity 作为执行方并保存。这会调用
+codex mcp add 注册本地服务。重新打开 Codex，在已有的本地项目里派发任务。
+遇到新目录时，按返回提示去 Antigravity 的「自动化」核对目录并启用相应的派工，
+再让 Codex 重试。子会话在该自动化的专属项目里。
+
+项目源代码请自行通过 Git 或文件复制放到新电脑。路径可以和旧电脑不同。
+派工在新电脑上按本地目录匹配项目，缺少时仅同步项目名和目录。不会跨电脑派发。
+不要复制旧电脑的 .relay、.tools、work、.codex、.gemini 或其他用户的登录文件。
+如原目录已经注册旧版 relay，请继续使用旧名称。设置页示例会显示正确的服务名。
+更新程序时先等所有派工任务结束，关闭设置服务，保留本机 .relay 和原安装位置，
+然后替换程序文件，按设置页显示的名称重新加载 MCP 服务即可。
+
+五、常见问题
+
+• 找不到 Codex。打开新的终端，按 check.cmd 的提示完成登录。
+  非默认安装路径可将用户环境变量 TEAMCP_CODEX_EXE 指向真实 codex.exe 的完整路径，
+  然后重启主客户端和设置服务。
+• 找不到工具。核对 check.cmd 输出，再重启主客户端中的 teamcp。若工具被禁用，
+  请在客户端检查相应项目的权限。不要关闭全局安全设置。
+• 已移动安装文件夹。优先移回原目录。否则先通过主客户端移除自己旧的 teamcp 注册，
+  保留其他条目，再从新目录重新运行 install.cmd。
+• 旧看板及其工作目录配置见 README.md。正常使用 MCP 无需打开旧看板。

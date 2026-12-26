@@ -1,0 +1,16 @@
+/.relay/
+/.tools/
+/work/
+/node_modules/
+/dist/
+/.codex/
+/.agents/
+/.gemini/
+/.vscode/
+/.idea/
+*.zip
+*.before-teamcp
+.env
+.env.*
+*.log
+*.tmp
