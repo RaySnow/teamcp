@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRelay, tools, instructions } from './lib/relay.mjs'
 import { localPath } from './lib/projects.mjs'
+import { version } from './lib/settings.mjs'
 
 const protocols=['2025-11-25','2025-06-18','2025-03-26','2024-11-05']
 export function serve(host,input=process.stdin,output=process.stdout,relay=createRelay(host)){
@@ -44,7 +45,7 @@ export function serve(host,input=process.stdin,output=process.stdout,relay=creat
       hasRoots=!!params?.capabilities?.roots
       initialized=true
       return reply(id,{protocolVersion:protocols.includes(v)?v:protocols[0],capabilities:{tools:{}},
-        serverInfo:{name:'teamcp',title:'TeaMCP',version:'1.1.1'},instructions:process.env.RELAY_CHILD?'':instructions})
+        serverInfo:{name:'teamcp',title:'TeaMCP',version},instructions:process.env.RELAY_CHILD?'':instructions})
     }
     if(!initialized)return fail(id,-32002,'Initialize first')
     if(method==='tools/list')return reply(id,{tools:process.env.RELAY_CHILD?[]:tools})

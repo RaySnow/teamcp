@@ -4,7 +4,8 @@ import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { root, readJSON } from '../lib/settings.mjs'
+import { root, readJSON, version } from '../lib/settings.mjs'
+import { probeWindowsWrite } from '../lib/windows-check.mjs'
 
 function sandbox(t){
   const base=mkdtempSync(join(tmpdir(),'teamcp-安装 测试-'))
@@ -15,7 +16,7 @@ function sandbox(t){
   mkdirSync(join(home,'.gemini','config'),{recursive:true})
   mkdirSync(join(cwd,'lib'),{recursive:true})
   const lib=readdirSync(join(root,'lib')).filter(name=>name.endsWith('.mjs'))
-  for(const file of [...lib.map(name=>join('lib',name)),'mcp.mjs','install.mjs','install.cmd','check.mjs'])
+  for(const file of [...lib.map(name=>join('lib',name)),'package.json','mcp.mjs','install.mjs','install.cmd','check.mjs'])
     copyFileSync(join(root,file),join(cwd,file))
   const env={...process.env,USERPROFILE:home,HOME:home,CODEX_HOME:join(home,'.codex'),
     APPDATA:join(home,'Roaming'),TEAMCP_CODEX_EXE:process.execPath,RELAY_CODEX_EXE:'',NODE_OPTIONS:'',TEAMCP_NO_OPEN:'1'}
@@ -23,6 +24,43 @@ function sandbox(t){
   assert.equal(run(['-e',"process.stdout.write(require('node:os').homedir())"]).stdout,home)
   return {cwd,config,route,env,run,install:()=>run(['install.mjs'])}
 }
+
+test('Windows 自检核对文件内容，失败时只清理测试文件，不脱离沙箱重试',{skip:process.platform!=='win32'},t=>{
+  const {cwd}=sandbox(t)
+  const base=join(cwd,'检查 目录')
+  for(const trial of ['ok','denied','empty','wrong','timeout']){
+    const calls=[]
+    const config=trial==='ok'?{'features.prefer_mxc':true}:undefined
+    const result=probeWindowsWrite({config},(exe,args,{cwd,timeout})=>{
+      calls.push({args,cwd,timeout})
+      if(trial==='timeout')throw Error('timeout')
+      if(trial!=='empty')writeFileSync(join(cwd,'probe.txt'),trial==='wrong'?'other':'TEAMCP_OK')
+      return {status:trial==='denied'?1:0}
+    },base)
+    assert.equal(result,trial==='ok')
+    assert.equal(calls.length,1)
+    const call=calls[0]
+    assert.equal(call.cwd.startsWith(join(base,'write-check-')),true)
+    assert.equal(call.timeout>0,true)
+    assert.equal(call.args.includes('features.prefer_mxc=true'),!!config)
+    assert.deepEqual(call.args.slice(call.args.indexOf('sandbox'),call.args.indexOf('--')+1),
+      ['sandbox','--include-managed-config','--permission-profile',':workspace','--'])
+    assert.match(call.args[call.args.indexOf('--')+1],/powershell\.exe$/i)
+    assert.deepEqual(readdirSync(base),[])
+  }
+})
+
+test('安装文档、下载链接和 ZIP 目录使用本次发布的版本',()=>{
+  const read=name=>readFileSync(join(root,name),'utf8')
+  const docs=read('INSTALL.md')
+  for(const text of [docs,read('README.md')]){
+    assert.ok(text.includes('/blob/v'+version+'/INSTALL.md'))
+    assert.ok(text.includes('/tags/v'+version+'.zip'))
+  }
+  assert.ok(docs.includes('--branch v'+version+' '))
+  assert.ok(docs.includes("'teamcp-"+version+"'"))
+  assert.ok(read('安装说明.txt').includes('TeaMCP '+version))
+})
 
 test('新安装合并配置，重新运行时保留用户的模型、权限和项目设置',t=>{
   const {install,cwd,config,route}=sandbox(t)

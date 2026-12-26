@@ -4,13 +4,13 @@
 
 两个客户端直接使用同一个本地项目目录。任务可以在执行方的原生会话中继续讨论，主会话用 `history` 读回续聊，用 `delegate` 将返工交回同一条会话。无需新聊天界面、常驻网页或 Git worktree。
 
-[让 Agent 安装](./INSTALL.md) · [下载 Windows ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.1.zip) · [离线安装说明](./安装说明.txt) · [MIT License](./LICENSE)
+[让 Agent 安装](./INSTALL.md) · [下载 Windows ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.2.zip) · [离线安装说明](./安装说明.txt) · [MIT License](./LICENSE)
 
 ## 在另一台电脑上安装
 
 把这段话发给新电脑上能运行 PowerShell 的 Agent。
 
-> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.1/INSTALL.md 安装 TeaMCP。Antigravity 主控，Codex 执行。请检查脚本，补齐依赖，完成注册和自检，保留已有配置。需要我登录或确认权限时再提醒我。
+> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.2/INSTALL.md 安装 TeaMCP。Antigravity 主控，Codex 执行。请检查脚本，补齐依赖，完成注册和自检，保留已有配置。需要我登录或确认权限时再提醒我。
 
 也可以手动把 ZIP 解压到固定可写目录，双击 **install.cmd**，或在程序目录运行以下命令。
 
@@ -21,6 +21,8 @@
 首次注册后，安装程序会自动打开[子任务设置](http://127.0.0.1:47631/)，终端也会打印地址。重新进入请双击 [start.cmd](./start.cmd)。
 
 安装程序复用已有的 Node.js 和 Codex CLI。缺少时尝试用 WinGet 安装 Node.js LTS，用 npm 在本目录安装 Codex CLI 0.177.4。请自行登录 [Antigravity App](https://antigravity.google/download/) 和 [Codex 桌面版](https://chatgpt.com/codex?app-landing-page=true)，并按自检提示完成 CLI 登录。当前验证环境为 Windows x64、Node.js 24.6.0 和 Codex CLI 0.177.4。
+
+在 Windows 上使用 Codex 执行任务时，请确认自检中的「Codex 编辑权限」和「PowerShell 沙箱写入」均已通过。升级旧版后，请在主客户端重新加载 TeaMCP，让新代码生效。
 
 ## 第一次派发
 
@@ -75,6 +77,9 @@
 
 ## 检查与卸载
 
+- **编辑任务被拒绝**。每次允许改动项目时，包括返工，主会话都应显式传 `mode: "edit"`。TeaMCP 向 Codex 请求 `workspace-write`，默认的 `read` 只请求 `read-only`。在未指定 Windows 沙箱实现或 MXC 偏好时，TeaMCP 仅为子会话启用 `features.prefer_mxc`，由 Codex 检查设备兼容性和管理策略。实际权限不匹配时会在发送任务前停止。无需关闭沙箱或全局放行 PowerShell。详见 [Codex Windows 沙箱说明](https://developers.openai.com/codex/windows/)。
+- **原会话被占用**。提示 `active writer` 时，先等占用它的客户端完成并释放该会话，再让主会话用原 `task_id` 重试。
+- **编辑权限自检**。Codex 作为执行方时，`check.cmd` 会在安装目录创建不发送消息的临时会话，确认实际返回的沙箱类型。在 Windows 上还会通过 Codex 沙箱运行 PowerShell，写入、核对并清理独立临时目录中的测试文件。每次派发前都会重新核对目标项目的沙箱类型。
 - 在安装目录运行 `node check.mjs` 自检。它不会创建真实任务。自检完成后，在主客户端中调用一次 `history` 验证加载和权限。
 - 在主客户端的 MCP 设置中禁用或移除指向本安装目录的服务。反向派发时，另在 Antigravity「自动化」中停用为相关项目创建的 Sidecar。移除前核对路径和服务名，保留其他配置。
 - 已完成的原生会话留在各客户端。需要保留任务关联时，请保管好本机 `.relay`，不要把配置备份、聊天或账号数据上传到仓库。停止设置服务、移除对应注册后即可移走程序目录。

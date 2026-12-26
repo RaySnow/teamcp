@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { codexTurn } from '../lib/codex.mjs'
+import { codexTurn, codexThreadOptions } from '../lib/codex.mjs'
 import { codexCatalog, checkCodexChoice } from '../lib/models.mjs'
 
 function mock(){
@@ -15,7 +15,7 @@ function mock(){
       {data:[model('quick',['low']),{hidden:true}],nextCursor:'second'}
     if(method==='config/read')return {config:{model:'quick',model_reasoning_effort:'low'}}
     if(method==='thread/start'||method==='thread/resume')
-      return {thread:{id,source:'vscode'},model:params.model||'quick'}
+      return {thread:{id,source:'vscode'},model:params.model||'quick',sandbox:{type:params.sandbox==='workspace-write'?'workspaceWrite':'readOnly'}}
     if(method==='turn/start')server.emit('turn/completed',{turn:{status:'completed',items:[{type:'agentMessage',text:'ok'}]}})
     return {}
   }
@@ -57,4 +57,52 @@ test('模型不存在、参数不兼容及客户端返回其他模型均停止�
     await assert.rejects(codexTurn({...params,...opts},server),/没有可用|不支持|未采用/)
     assert.ok(!calls.some(c=>c.method==='turn/start'))
   }
+})
+test('Windows 仅在没有明确沙箱选择时优先使用 MXC，保留用户偏好和非 Windows 设置',async()=>{
+  for(const config of [{},{windows:{sandbox:'elevated'}},{windows:{sandbox:'mxc'}},
+    {features:{prefer_mxc:false}},{features:{prefer_mxc:true}}]){
+    const server={async call(method,params){
+      assert.equal(method,'config/read')
+      assert.equal(params.cwd,process.cwd())
+      return {config}
+    }}
+    const opts=await codexThreadOptions(server,process.cwd(),'work','win32')
+    assert.equal(opts.sandbox,'workspace-write')
+    assert.equal(opts.approvalPolicy,'never')
+    assert.deepEqual(opts.config,Object.keys(config).length?undefined:{'features.prefer_mxc':true})
+  }
+  const opts=await codexThreadOptions(null,process.cwd(),'review','linux')
+  assert.deepEqual(opts,{cwd:process.cwd(),sandbox:'read-only',approvalPolicy:'never'})
+})
+test('新建和续聊校验实际读写权限，权限不足或过宽都不发送任务',async()=>{
+  for(const resume of [false,true])for(const mode of ['review','work']){
+    for(const actual of ['workspaceWrite','readOnly','dangerFullAccess',undefined]){
+      const {server,id,calls,params}=mock()
+      const method=resume?'thread/resume':'thread/start'
+      const call=server.call
+      server.call=async(name,args)=>{
+        const response=await call(name,args)
+        if(name===method)response.sandbox=actual?{type:actual}:undefined
+        return response
+      }
+      const promise=codexTurn({...params,mode,session:resume?id:undefined},server)
+      const allowed=actual===(mode==='review'?'readOnly':'workspaceWrite')
+      if(allowed)assert.equal(await promise,'ok')
+      else await assert.rejects(promise,/实际沙箱.*未发送任务/)
+      const opts=calls.find(c=>c.method===method).params
+      assert.equal(opts.sandbox,mode==='review'?'read-only':'workspace-write')
+      assert.equal(opts.approvalPolicy,'never')
+      assert.equal(calls.some(c=>c.method==='turn/start'),allowed)
+    }
+  }
+})
+test('原生会话被占用时明确提示，不抢占、不自动新建会话',async()=>{
+  const {server,id,calls,params}=mock()
+  const call=server.call
+  server.call=(name,args)=>{
+    if(name==='thread/resume')throw Error('thread '+id+' already has an active writer')
+    return call(name,args)
+  }
+  await assert.rejects(codexTurn({...params,mode:'work',session:id},server),/占用.*未发送任务/)
+  assert.ok(!calls.some(c=>c.method==='thread/start'||c.method==='turn/start'))
 })

@@ -1,4 +1,4 @@
-TeaMCP 1.1.1  |  Windows 安装说明
+TeaMCP 1.1.2  |  Windows 安装说明
 
 推荐使用 Antigravity 的原生会话安排任务，由 Codex 执行。
 两个桌面客户端和 CLI 应在同一个 Windows 用户下运行。
@@ -24,6 +24,8 @@ TeaMCP 1.1.1  |  Windows 安装说明
    如浏览器没有弹出或以后需要修改设置，双击 start.cmd。
    如果 CLI 还未登录，在 PowerShell 运行输出中的登录命令，在自己的浏览器确认。
    登录后双击 check.cmd 重新检查。自检不会消耗模型额度，也不代替客户端授权。
+   当 Codex 负责执行时，请确认「Codex 编辑权限」和「PowerShell 沙箱写入」均通过。
+   后一项会在 TeaMCP 安装目录下新建临时工作区，测试写入后清理。
 
 二、加载 MCP
 
@@ -67,6 +69,9 @@ codex mcp add 注册本地服务。重新打开 Codex，在已有的本地项目
 
 五、常见问题
 
+• 编辑权限或 PowerShell 沙箱写入检查失败。先核对 Codex CLI 版本和本机沙箱设置，
+  按 https://developers.openai.com/codex/windows/ 检查设备支持和组织策略，
+  再运行 check.cmd。无需全局放行 PowerShell。授权编辑时，主会话需传 mode="edit"。
 • 找不到 Codex。打开新的终端，按 check.cmd 的提示完成登录。
   非默认安装路径可将用户环境变量 TEAMCP_CODEX_EXE 指向真实 codex.exe 的完整路径，
   然后重启主客户端和设置服务。

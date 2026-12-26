@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
-import { root, workspaceUri, readJSON } from '../lib/settings.mjs'
+import { root, version, workspaceUri, readJSON } from '../lib/settings.mjs'
 import { ensureCodex, folder, gravityProjects, sourceProject, gravityLink, projectKey } from '../lib/projects.mjs'
 import { createRelay } from '../lib/relay.mjs'
 import { registerGravity } from '../lib/registration.mjs'
@@ -160,10 +160,12 @@ test('新任务默认只读，续聊复用原会话，原生追加消息按需�
   const f=fixture(t)
   const a=await f.call('delegate',{task:'检查'})
   assert.equal(a.status,'delivered')
+  assert.equal(a.mode,'read')
   assert.equal(a.result,'交付了')
   assert.equal(f.calls[0].mode,'review')
   const b=await f.call('delegate',{task:'修改',mode:'edit',task_id:a.task_id})
   assert.equal(f.calls[1].mode,'work')
+  assert.equal(b.mode,'edit')
   assert.equal(f.calls[1].session,a.session_id)
   assert.equal(b.task_id,a.task_id)
   assert.deepEqual(f.targetFlags,[true,false])
@@ -268,7 +270,9 @@ test('MCP 协议握手、工具发现、根目录协商、错误返回和取消'
   write({id:0,method:'tools/list'})
   assert.equal((await read()).error.code,-32002)
   write({id:1,method:'initialize',params:{protocolVersion:'2025-06-18',capabilities:{roots:{}}}})
-  assert.equal((await read()).result.protocolVersion,'2025-06-18')
+  const init=(await read()).result
+  assert.equal(init.protocolVersion,'2025-06-18')
+  assert.equal(init.serverInfo.version,version)
   write({method:'notifications/initialized'})
   write({id:2,method:'tools/list'})
   assert.deepEqual((await read()).result.tools.map(x=>x.name),['delegate','history'])
