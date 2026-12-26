@@ -88,13 +88,15 @@ test('新安装合并配置，重新运行时保留用户的模型、权限和�
   assert.deepEqual(readJSON(config+'.before-teamcp'),original)
 })
 
-test('Windows 首次注册主动打开设置，复装不重复弹窗',{skip:process.platform!=='win32'},t=>{
-  const {cwd,env,install}=sandbox(t)
+test('Windows 首次注册和升级都打开设置，可见后同版本复装不再打开',{skip:process.platform!=='win32'},t=>{
+  const {cwd,env,install,config}=sandbox(t)
   env.TEAMCP_NO_OPEN='0'
   const marker=join(cwd,'opened')
   writeFileSync(join(cwd,'server.mjs'),`
     import {appendFileSync} from 'node:fs'
+    import {recordPanelSeen} from './lib/panel.mjs'
     appendFileSync('opened', process.argv.slice(2).join(','))
+    recordPanelSeen()
     process.send('panel-opened')
   `)
   const first=install()
@@ -103,6 +105,29 @@ test('Windows 首次注册主动打开设置，复装不重复弹窗',{skip:proc
   assert.equal(readFileSync(marker,'utf8'),'--open')
   assert.equal(install().status,0)
   assert.equal(readFileSync(marker,'utf8'),'--open')
+  const saved=readJSON(config)
+  writeFileSync(join(cwd,'.relay','panel-seen.json'),JSON.stringify({version:'0.1.0',at:Date.now()}))
+  const upgrade=install()
+  assert.equal(upgrade.status,0,upgrade.stderr)
+  assert.match(upgrade.stdout,/浏览器已显示/)
+  assert.equal(readFileSync(marker,'utf8'),'--open--open')
+  assert.deepEqual(readJSON(config),saved)
+  assert.equal(install().status,0)
+  assert.equal(readFileSync(marker,'utf8'),'--open--open')
+})
+
+test('Windows 启动浏览器进程却未显示页面时提示入口，不记为已显示',{skip:process.platform!=='win32'},t=>{
+  const {cwd,env,install}=sandbox(t)
+  writeFileSync(join(cwd,'server.mjs'),"process.send('panel-opened')")
+  const silent=install()
+  assert.equal(silent.status,0)
+  assert.match(silent.stdout,/未启用浏览器启动/)
+  env.TEAMCP_NO_OPEN='0'
+  const next=install()
+  assert.equal(next.status,0,next.stderr)
+  assert.match(next.stdout,/未确认浏览器已显示设置页/)
+  assert.match(next.stdout,/start\.cmd/)
+  assert.equal(existsSync(join(cwd,'.relay','panel-seen.json')),false)
 })
 
 test('原配置损坏、同名冲突和手动停用都不覆盖，不输出配置片段',t=>{

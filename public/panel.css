@@ -17,6 +17,10 @@ main{width:min(700px,92%);margin:clamp(24px,6vh,80px) auto 36px}
 h1{font-size:28px;line-height:1.4}
 p,small{color:var(--muted)}
 .intro{margin:8px 0 24px}
+#activity.live{color:#244fca;font-weight:600;display:flex;align-items:center;gap:9px;overflow-wrap:anywhere}
+#activity.live:before{content:"";width:12px;height:12px;flex:none;border:2px solid #c6d7ff;border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#activity.live:before{animation:none}}
 form,section{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 5px 16px #142b5b04}
 form{padding:25px 27px 20px}
 fieldset{border:0;padding:0;min-width:0}

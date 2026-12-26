@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { createRelay, tools, instructions } from './lib/relay.mjs'
 import { localPath } from './lib/projects.mjs'
 import { version } from './lib/settings.mjs'
+import { panelHint, panelUrl } from './lib/panel.mjs'
 
 const protocols=['2025-11-25','2025-06-18','2025-03-26','2024-11-05']
 export function serve(host,input=process.stdin,output=process.stdout,relay=createRelay(host)){
@@ -56,13 +57,18 @@ export function serve(host,input=process.stdin,output=process.stdout,relay=creat
     running.set(id,control)
     const token=params._meta?.progressToken
     let progress=0
-    const ping=token!=null?setInterval(()=>send({method:'notifications/progress',params:{
-      progressToken:token,progress:++progress,message:'正在等待执行方交付'}}),10000):null
+    const delegating=params.name==='delegate'
+    const notify=message=>send({method:'notifications/progress',params:{progressToken:token,progress:++progress,message}})
+    if(delegating&&token!=null)notify(panelHint)
+    const ping=token!=null?setInterval(()=>notify('正在等待执行方交付'),10000):null
     try{
-      const result=await relay.handle(params.name,params.arguments,control.signal,await roots())
-      if(!control.signal.aborted)reply(id,{content:[{type:'text',text:JSON.stringify(result)}]})
+      const dirs=params.name==='open_settings'?null:await roots()
+      const result=await relay.handle(params.name,params.arguments,control.signal,dirs)
+      const data=delegating?{settings_url:panelUrl,...result}:result
+      if(!control.signal.aborted)reply(id,{content:[{type:'text',text:JSON.stringify(data)}]})
     }catch(e){
-      if(!control.signal.aborted)reply(id,{isError:true,content:[{type:'text',text:String(e.message).slice(0,650)}]})
+      const message=String(e.message).slice(0,650)+(delegating?'\n'+panelHint:'')
+      if(!control.signal.aborted)reply(id,{isError:true,content:[{type:'text',text:message}]})
     }finally{clearInterval(ping);running.delete(id)}
   }
   lines.on('line',line=>processLine(line).catch(()=>fail(null,-32603,'Internal error')))

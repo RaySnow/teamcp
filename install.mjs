@@ -1,33 +1,7 @@
-import { binaries, labels, root } from './lib/settings.mjs'
-import { spawn } from 'node:child_process'
-import { join } from 'node:path'
+import { binaries, labels, version } from './lib/settings.mjs'
+import { createPanel, panelHint, panelSeen } from './lib/panel.mjs'
 import { route } from './lib/projects.mjs'
 import { applyRoute, routeStatus } from './lib/registration.mjs'
-
-function showSettings(first){
-  console.log('子任务设置  http://127.0.0.1:47631/    可选择执行方、模型和思考强度。')
-  console.log('随时双击 start.cmd 打开设置，双击 stop.cmd 停止网页服务。')
-  if(!first||process.platform!=='win32'||process.env.TEAMCP_NO_OPEN==='1')return
-  console.log('首次注册，正在打开子任务设置…')
-  const failed=()=>console.warn('设置页未能自动打开。请双击 start.cmd 查看启动提示。')
-  try{
-    const server=spawn(process.execPath,[join(root,'server.mjs'),'--open'],{
-      cwd:root,detached:true,windowsHide:true,stdio:['ignore','ignore','ignore','ipc']
-    })
-    const timer=setTimeout(()=>finish(false),8000)
-    function finish(ok){
-      server.removeAllListeners('message')
-      server.removeAllListeners('exit')
-      clearTimeout(timer)
-      if(server.connected)server.disconnect()
-      if(!ok)failed()
-    }
-    server.once('error',()=>finish(false))
-    server.once('exit',()=>finish(false))
-    server.once('message',message=>finish(message==='panel-opened'))
-    server.unref()
-  }catch{failed()}
-}
 
 async function install(){
   const [major,minor]=process.versions.node.split('.').map(Number)
@@ -51,7 +25,11 @@ async function install(){
   if(!state.registered)throw Error('未能核实 MCP 注册，请检查主客户端的配置和权限。')
   console.log('TeaMCP 已注册  '+labels[state.host]+' → '+labels[state.worker]+'  服务名 '+state.service)
   console.log('如主客户端已打开，请在其中重新加载该 MCP 服务。')
-  showSettings(first)
+  if(!first&&panelSeen())console.log(panelHint)
+  else{
+    console.log('TeaMCP v'+version+' 子任务设置可选择执行方、模型和思考强度。')
+    console.log((await createPanel().open()).notice)
+  }
 }
 
 install().catch(error=>{

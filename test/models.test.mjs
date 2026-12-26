@@ -96,6 +96,58 @@ test('新建和续聊校验实际读写权限，权限不足或过宽都不发�
     }
   }
 })
+test('Codex 原生标题在执行时标注状态，返工不叠加，手动命名会恢复',async()=>{
+  const title='TeaMCP abc · 检查'
+  for(const previous of [null,title,'【已回复】'+title,'用户自己的标题']){
+    const {server,id,params}=mock()
+    const call=server.call,labels=[]
+    const running=Promise.withResolvers()
+    server.call=async(method,args)=>{
+      if(method==='turn/start')return {turn:{id:'turn-1'}}
+      if(method==='thread/name/set'){
+        assert.equal(args.threadId,id)
+        labels.push(args.name)
+        running.resolve()
+      }
+      const result=await call(method,args)
+      if(method==='thread/resume')result.thread.name=previous
+      return result
+    }
+    const run=codexTurn({...params,title,session:previous?id:undefined,showStatus:true},server)
+    await running.promise
+    const custom=previous==='用户自己的标题'
+    assert.deepEqual(labels,['【运行中】'+(custom?previous:title)])
+    server.emit('turn/completed',{turn:{status:'completed',items:[{type:'agentMessage',text:'ok'}]}})
+    assert.equal(await run,'ok')
+    assert.equal(labels[1],custom?previous:'【已回复】'+title)
+  }
+})
+
+test('原生运行标记在失败或取消后清除，改名接口出错不影响交付',async()=>{
+  for(const mode of ['cancel','failed','name-error']){
+    const {server,params,calls}=mock()
+    const call=server.call,controller=new AbortController()
+    const running=Promise.withResolvers(),labels=[]
+    server.call=async(method,args)=>{
+      if(method==='turn/start'&&mode!=='name-error')return {turn:{id:'turn-1'}}
+      if(method==='thread/name/set'){
+        labels.push(args.name)
+        running.resolve()
+        if(mode==='name-error')throw Error('unavailable')
+      }
+      return call(method,args)
+    }
+    const run=codexTurn({...params,title:'TeaMCP 1',signal:controller.signal,showStatus:true},server)
+    await running.promise
+    if(mode==='name-error'){assert.equal(await run,'ok');continue}
+    if(mode==='cancel')controller.abort()
+    else server.emit('turn/completed',{turn:{status:'failed'}})
+    await assert.rejects(run)
+    assert.deepEqual(labels,['【运行中】TeaMCP 1',mode==='cancel'?'【已取消】TeaMCP 1':'【已中断】TeaMCP 1'])
+    assert.equal(calls.some(c=>c.method==='turn/interrupt'),mode==='cancel')
+  }
+})
+
 test('原生会话被占用时明确提示，不抢占、不自动新建会话',async()=>{
   const {server,id,calls,params}=mock()
   const call=server.call

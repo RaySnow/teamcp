@@ -7,6 +7,7 @@ import { routeStatus } from './lib/registration.mjs'
 import { geminiDir, withCodex } from './lib/projects.mjs'
 import { codexThreadOptions, checkCodexSandbox } from './lib/codex.mjs'
 import { probeWindowsWrite } from './lib/windows-check.mjs'
+import { panelHint } from './lib/panel.mjs'
 
 const report=(ok,what,message)=>{
   if(!ok)process.exitCode=1
@@ -28,7 +29,8 @@ function probe(host){
     const info=messages.find(m=>m.id===1)?.result?.serverInfo
     const tools=messages.find(m=>m.id===2)?.result?.tools
     const fields=tools?.find(t=>t.name==='delegate')?.inputSchema?.properties
-    return info?.name==='teamcp'&&info.version===version&&fields?.model&&fields?.effort&&tools.some(t=>t.name==='history')
+    return info?.name==='teamcp'&&info.version===version&&fields?.model&&fields?.effort&&
+      ['history','open_settings'].every(name=>tools.some(t=>t.name===name))
   }catch{return false}
 }
 
@@ -41,7 +43,8 @@ async function main(){
   const {host,worker,registered,service}=routeStatus()
   console.log('当前方向  '+labels[host]+' → '+labels[worker]+'    MCP 服务名  '+service)
   const ready=probe(host)
-  report(ready,'MCP 本地握手',ready?'delegate / history / model / effort':'请完整解压安装包，检查 mcp.mjs 及 lib 目录。')
+  console.log(panelHint)
+  report(ready,'MCP 本地握手',ready?'delegate / history / open_settings / model / effort':'请完整解压安装包，检查 mcp.mjs 及 lib 目录。')
   report(registered,'主客户端注册',registered?'已匹配当前目录。':'双击 start.cmd，在网页选择执行方，点击「保存设置」。')
   const ag=existsSync(join(geminiDir,'projects'))
   report(ag,'Antigravity 本地项目配置',ag?'已找到配置目录。':'请先登录 Antigravity App 并打开本地项目。')

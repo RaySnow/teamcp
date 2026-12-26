@@ -12,6 +12,8 @@ import { withCodex } from './lib/projects.mjs'
 import { codexCatalog } from './lib/models.mjs'
 import { gravityCatalog } from './lib/agy-models.mjs'
 import { installAgy } from './lib/agy-install.mjs'
+import { panelUrl, recordPanelSeen } from './lib/panel.mjs'
+import { runningTasks } from './lib/relay.mjs'
 
 const files=new Map([
   ['/',['panel.html','text/html']],['/panel.js',['panel.js','text/javascript']],['/panel.css',['panel.css','text/css']],
@@ -29,7 +31,7 @@ async function body(req){
   if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('无效请求')
   return obj
 }
-export function httpApp(desk,getStatus,check,version,stop,onDeskOpen) {
+export function httpApp(desk,getStatus,check,version,stop,onDeskOpen,onPanelSeen) {
   const key=randomBytes(32).toString('hex')
   return createServer(async(req,res)=>{
     const host='127.0.0.1:'+req.socket.localPort
@@ -54,6 +56,7 @@ export function httpApp(desk,getStatus,check,version,stop,onDeskOpen) {
       }
       if(req.headers['x-relay']!==key)return reply(403,{error:'连接已重启，请刷新页面'})
       if(req.method==='GET'&&url.pathname==='/api/route')return reply(200,routeStatus())
+      if(req.method==='GET'&&url.pathname==='/api/running')return reply(200,runningTasks())
       if(req.method==='GET'&&url.pathname==='/api/models'){
         const worker=url.searchParams.get('worker')??'codex'
         if(worker==='antigravity')return reply(200,{worker,...await gravityCatalog()})
@@ -68,6 +71,9 @@ export function httpApp(desk,getStatus,check,version,stop,onDeskOpen) {
       const input=await body(req)
       let room
       switch(url.pathname){
+        case '/api/panel-seen':
+          onPanelSeen?.()
+          return reply(200,{ok:true})
         case '/api/install-agy':
           if(input.confirm!==true)throw Error('请确认安装 Antigravity CLI。')
           return reply(200,await installAgy())
@@ -107,8 +113,8 @@ async function main(){
     save:rooms=>{save(path,rooms);revision++},health:()=>status})
   let timer
   const stop=()=>{clearInterval(timer);desk.close();server.close();server.closeIdleConnections()}
-  const server=httpApp(desk,()=>status,check,()=>String(revision),stop,startDeskSync)
-  const url='http://127.0.0.1:47631/'
+  const server=httpApp(desk,()=>status,check,()=>String(revision),stop,startDeskSync,recordPanelSeen)
+  const url=panelUrl
   const open=()=>{if(args.includes('--open')&&process.platform==='win32'){
     const browser=spawn(join(process.env.SystemRoot,'explorer.exe'),[url],{detached:true,windowsHide:true,stdio:'ignore'})
     const report=message=>{if(process.connected)process.send(message,()=>{})}

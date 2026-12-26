@@ -4,13 +4,13 @@
 
 两个客户端直接使用同一个本地项目目录。任务可以在执行方的原生会话中继续讨论，主会话用 `history` 读回续聊，用 `delegate` 将返工交回同一条会话。无需新聊天界面、常驻网页或 Git worktree。
 
-[让 Agent 安装](./INSTALL.md) · [下载 Windows ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.2.zip) · [离线安装说明](./安装说明.txt) · [MIT License](./LICENSE)
+[让 Agent 安装](./INSTALL.md) · [下载 Windows ZIP](https://github.com/RaySnow/teamcp/archive/refs/tags/v1.1.3.zip) · [离线安装说明](./安装说明.txt) · [MIT License](./LICENSE)
 
 ## 在另一台电脑上安装
 
 把这段话发给新电脑上能运行 PowerShell 的 Agent。
 
-> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.2/INSTALL.md 安装 TeaMCP。Antigravity 主控，Codex 执行。请检查脚本，补齐依赖，完成注册和自检，保留已有配置。需要我登录或确认权限时再提醒我。
+> 请按 https://github.com/RaySnow/teamcp/blob/v1.1.3/INSTALL.md 安装 TeaMCP。Antigravity 主控，Codex 执行。请检查脚本，补齐依赖，完成注册和自检，保留已有配置。请在结果中给我子任务设置链接。需要我登录或确认权限时再提醒我。
 
 也可以手动把 ZIP 解压到固定可写目录，双击 **install.cmd**，或在程序目录运行以下命令。
 
@@ -18,7 +18,7 @@
 .\install.cmd --with-deps
 ```
 
-首次注册后，安装程序会自动打开[子任务设置](http://127.0.0.1:47631/)，终端也会打印地址。重新进入请双击 [start.cmd](./start.cmd)。
+安装或升级时会尝试打开[子任务设置](http://127.0.0.1:47631/)。本版本的页面还没在前台成功显示时，MCP 首次实际派工会再尝试一次。随时可以在主会话说「**用 teamcp 打开子任务设置**」，或双击 [start.cmd](./start.cmd)。
 
 安装程序复用已有的 Node.js 和 Codex CLI。缺少时尝试用 WinGet 安装 Node.js LTS，用 npm 在本目录安装 Codex CLI 0.177.4。请自行登录 [Antigravity App](https://antigravity.google/download/) 和 [Codex 桌面版](https://chatgpt.com/codex?app-landing-page=true)，并按自检提示完成 CLI 登录。当前验证环境为 Windows x64、Node.js 24.6.0 和 Codex CLI 0.177.4。
 
@@ -68,7 +68,9 @@
 | --- | --- | --- |
 | `delegate` | `workspace`、`task`，可选 `model`、`effort`、`mode`、`task_id`、`project_name` | 新任务创建原生会话。带派工工具返回的 `task_id` 时复用原会话。`read` 为默认，明确允许修改时使用 `edit`。 |
 | `history` | `workspace`，可选 `task_id`、`project_name`、`before` | 不带任务编号时每页列出 20 项。带编号时从原生会话实时读取最近 12 条可见文本，每条最多 2400 字。带上返回的 `before` 读取更早记录。 |
+| `open_settings` | 无 | 尝试打开本机设置页并返回链接。无需指定项目，不创建任务。 |
 
+- **查看进度**。Codex 子任务的原生标题会标注「运行中」，本轮结束后标注「已回复」「已取消」或「已中断」。已回复的任务仍需主会话验收。自定义标题在结束时恢复。TeaMCP 独立运行 Codex App Server，桌面端可能提示会话被占用，或没有原生转圈。标题可能延迟刷新，异常退出时可能残留。可通过 `history` 或设置页顶部核对运行状态。设置页在前台时每 4 秒刷新，只显示执行方、短编号和时长，不展示会话正文。
 - `delivered` 表示已从原生会话核对到本轮交付，验收由主会话完成。工具最多返回 24000 字交付，截断时有 `truncated` 标识。Codex 作为主会话时，较长的调用约 35 秒返回 `running`，主会话应继续用 `history` 和 `task_id` 等待。同目录一次只执行一个 MCP 子任务。单轮上限 20 分钟。取消或中断后先检查原生会话，已经发出的操作可能还在运行。
 - 原生续聊按需读取。主会话不会自动收到逐条聊天副本。只查询本主项目通过 MCP 发起的子会话，不导入无关历史、工具过程、推理、附件或新分支。执行中请避免同时在另一端编辑。
 - `workspace` 必须匹配主客户端的本地项目。客户端声明 MCP roots 时还会核对根目录。未声明 roots 时无法独立确定前台会话，需在工具调用中核对路径。Codex 使用 `read-only` 或 `workspace-write` 沙箱，不自动批准额外权限。Antigravity 的只读要求写入任务提示，实际权限由其专属项目控制。

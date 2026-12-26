@@ -9,7 +9,8 @@ import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import { root, version, workspaceUri, readJSON } from '../lib/settings.mjs'
 import { ensureCodex, folder, gravityProjects, sourceProject, gravityLink, projectKey } from '../lib/projects.mjs'
-import { createRelay } from '../lib/relay.mjs'
+import { createRelay, runningTasks } from '../lib/relay.mjs'
+import { createPanel, panelUrl } from '../lib/panel.mjs'
 import { registerGravity } from '../lib/registration.mjs'
 import { serve } from '../mcp.mjs'
 import { eventConversation } from '../sidecar.mjs'
@@ -139,7 +140,7 @@ function fixture(t,host='antigravity',hook,waitMs=50){
   const dir=temp(t),calls=[],rows=[],session=randomUUID(),targetFlags=[]
   const src={...project},dst={id:'worker-id',name:'执行项目'}
   const cfg={worker:host==='antigravity'?'codex':'antigravity',autoProject:true}
-  const options={dir,waitMs,source:()=>src,readRoute:()=>cfg,
+  const options={dir,waitMs,panel:createPanel({enabled:false}),source:()=>src,readRoute:()=>cfg,
     target:(w,s,auto)=>{targetFlags.push(auto);return dst},
     connect:()=>({
       async run(opts){
@@ -221,6 +222,7 @@ test('反向长任务返回 running，跨服务实例阻止同目录重复派发
   const f=fixture(t,'codex',()=>gate.promise,8)
   const a=await f.call('delegate',{task:'等待'})
   assert.equal(a.status,'running')
+  assert.deepEqual(runningTasks(f.options.dir).map(({id,worker})=>({id,worker})),[{id:a.task_id.slice(0,8),worker:'antigravity'}])
   const another=createRelay('codex',f.options)
   await assert.rejects(another.handle('delegate',{workspace:root,task:'冲突'},new AbortController().signal),/执行中/)
   const wait=f.call('history',{task_id:a.task_id})
@@ -228,8 +230,28 @@ test('反向长任务返回 running，跨服务实例阻止同目录重复派发
   const delivered=await wait
   assert.equal(delivered.result,'交付了')
   assert.equal(delivered.status,'delivered')
+  assert.deepEqual(runningTasks(f.options.dir),[])
   assert.equal(f.calls.length,1)
   another.close()
+})
+test('设置页只显示活动任务的短编号、执行方和开始时间，旧运行记录不会被新锁误报',async t=>{
+  const f=fixture(t)
+  const row=await f.call('delegate',{task:'仅作测试'})
+  const key=projectKey(root)
+  const path=join(f.options.dir,key,'antigravity',row.task_id+'.json')
+  const stale={...readJSON(path),status:'running',updated:Date.now()-60000}
+  write(path,stale)
+  assert.equal((await f.call('history')).tasks[0].status,'interrupted')
+  const lock=join(f.options.dir,key+'.lock')
+  writeFileSync(lock,String(process.pid))
+  assert.deepEqual(runningTasks(f.options.dir),[])
+  assert.equal((await f.call('history',{task_id:row.task_id})).status,'interrupted')
+  write(path,{...stale,updated:Date.now()})
+  const [live]=runningTasks(f.options.dir)
+  assert.deepEqual(Object.keys(live).sort(),['id','startedAt','worker'])
+  assert.equal(live.id,row.task_id.slice(0,8))
+  writeFileSync(lock,'0')
+  assert.deepEqual(runningTasks(f.options.dir),[])
 })
 test('取消及失败释放目录锁，后续读取不会触发重跑',async t=>{
   let runs=0
@@ -275,7 +297,7 @@ test('MCP 协议握手、工具发现、根目录协商、错误返回和取消'
   assert.equal(init.serverInfo.version,version)
   write({method:'notifications/initialized'})
   write({id:2,method:'tools/list'})
-  assert.deepEqual((await read()).result.tools.map(x=>x.name),['delegate','history'])
+  assert.deepEqual((await read()).result.tools.map(x=>x.name),['delegate','history','open_settings'])
   async function submit(id,name,task){
     write({id,method:'tools/call',params:{name,arguments:{workspace:root,task}}})
     const msg=await read()
@@ -295,6 +317,75 @@ test('MCP 协议握手、工具发现、根目录协商、错误返回和取消'
   input.end()
   await once(input,'end')
   assert.ok(closed)
+})
+
+test('两个主客户端仅在首次有效派工时补开设置，启动失败不阻塞派工，手动打开无需项目',async t=>{
+  for(const host of ['codex','antigravity']){
+    let attempts=0
+    const panel=createPanel({enabled:true,seen:()=>0,start:async()=>{attempts++;throw Error('No desktop')}})
+    const f=fixture(t,host)
+    const relay=createRelay(host,{...f.options,panel})
+    const call=(name,a)=>relay.handle(name,a,new AbortController().signal)
+    await call('history',{workspace:root})
+    await assert.rejects(call('delegate',{workspace:root,task:''}),/无效/)
+    await assert.rejects(call('open_settings',{url:'https://example.invalid'}),/无效/)
+    assert.equal(attempts,0)
+    for(let n=0;n<2;n++){
+      const result=await call('delegate',{workspace:root,task:'试运行'})
+      assert.equal(result.status,'delivered')
+      assert.equal(attempts,1)
+    }
+    const result=await call('open_settings')
+    assert.equal(attempts,2)
+    assert.equal(result.settings_url,panelUrl)
+    assert.equal(result.visible,false)
+    assert.match(result.notice,/start\.cmd/)
+    assert.equal(f.calls.length,2)
+    assert.equal(f.calls[0].showStatus,host==='antigravity')
+    relay.close()
+  }
+})
+
+test('只有可见回执才抑制自动打开，显式调用可重新打开，禁用时不启动浏览器',async()=>{
+  let at=1,attempts=0
+  const options={enabled:true,seen:()=>at,start:async()=>{attempts++;at++;return true}}
+  const panel=createPanel(options)
+  panel.onDelegate()
+  assert.equal(attempts,0)
+  const [one,two]=await Promise.all([panel.open(),panel.open()])
+  assert.equal(one.visible,true)
+  assert.equal(one,two)
+  const disabled=createPanel({...options,enabled:false,seen:()=>0})
+  disabled.onDelegate()
+  assert.equal((await disabled.open()).visible,false)
+  assert.equal(attempts,1)
+})
+
+test('设置工具不读取 roots，首次任务进度和返回值均带设置链接',async t=>{
+  const input=new PassThrough(),output=new PassThrough()
+  const lines=createInterface({input:output})[Symbol.asyncIterator]()
+  const read=async()=>JSON.parse((await lines.next()).value)
+  const write=msg=>input.write(JSON.stringify({jsonrpc:'2.0',...msg})+'\n')
+  const f=fixture(t)
+  serve('antigravity',input,output,createRelay('antigravity',f.options))
+  t.after(()=>{input.end();output.destroy()})
+  write({id:1,method:'initialize',params:{capabilities:{roots:{}}}})
+  assert.ok((await read()).result.instructions.includes(panelUrl))
+  write({id:2,method:'tools/call',params:{name:'open_settings'}})
+  assert.equal(JSON.parse((await read()).result.content[0].text).settings_url,panelUrl)
+  assert.equal(f.calls.length,0)
+  write({id:3,method:'tools/call',params:{name:'delegate',arguments:{workspace:root,task:'测试'},_meta:{progressToken:0}}})
+  const progress=await read()
+  assert.equal(progress.method,'notifications/progress')
+  assert.equal(progress.params.progressToken,0)
+  assert.ok(progress.params.message.includes(panelUrl))
+  const roots=await read()
+  assert.equal(roots.method,'roots/list')
+  write({id:roots.id,result:{roots:[{uri:workspaceUri(root)}]}})
+  const data=JSON.parse((await read()).result.content[0].text)
+  assert.equal(data.settings_url,panelUrl)
+  assert.equal(data.status,'delivered')
+  assert.equal(f.calls.length,1)
 })
 
 test('模型和思考强度按任务参数、原任务、执行方默认值依次选择',async t=>{

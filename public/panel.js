@@ -144,4 +144,31 @@ form.addEventListener('submit',async event=>{
 $('#copy').onclick=async()=>{
   try{await navigator.clipboard.writeText($('#example').textContent);notice('已复制示例。')}catch{notice('请直接选中示例文字复制。',true)}
 }
-try{load(await api())}catch(e){notice('无法加载设置，请重新打开本地设置页。'+e.message,true)}
+async function refreshActivity(){
+  if(document.visibilityState!=='visible')return
+  const line=$('#activity')
+  try{
+    const tasks=await api(null,'/api/running')
+    line.classList.toggle('live',tasks.length>0)
+    line.textContent=tasks.length?tasks.map(({worker,id,startedAt})=>{
+      const minutes=Math.max(0,Math.floor((Date.now()-startedAt)/60000))
+      return (worker==='codex'?'Codex':'Antigravity')+' · '+id+' 运行中 · '+(minutes?minutes+' 分钟':'刚刚开始')
+    }).join('　／　'):'当前没有运行中的子任务。可在主会话中派发任务。'
+  }catch{
+    line.classList.remove('live')
+    line.textContent='无法读取任务状态，请重新启动设置服务并刷新页面。'
+  }
+}
+try{
+  load(await api())
+  document.addEventListener('visibilitychange',refreshActivity)
+  setInterval(refreshActivity,4000)
+  refreshActivity()
+  const visible=()=>{
+    if(document.visibilityState!=='visible')return
+    document.removeEventListener('visibilitychange',visible)
+    api({},'/api/panel-seen').catch(()=>{})
+  }
+  document.addEventListener('visibilitychange',visible)
+  visible()
+}catch(e){notice('无法加载设置，请重新打开本地设置页。'+e.message,true)}
